@@ -1,0 +1,11 @@
+{
+  "id": "MusicVideoGen",
+  "title": "Music Video Storyboard Studio",
+  "oneLiner": "Local web studio for turning an audio track into a complete AI-generated music video with storyboards, keyframes, Gemini video animation, lip-sync, and final MP4 assembly.",
+  "demoUrl": "https://github.com/kylemath/MusicVideoGen",
+  "screenshot": "https://raw.githubusercontent.com/kylemath/MusicVideoGen/main/screenshot.png",
+  "kind": "project",
+  "categories": ["ai", "video", "music", "gemini", "tools"],
+  "tags": ["ai", "video", "music", "gemini", "tools"],
+  "status": "published"
+}

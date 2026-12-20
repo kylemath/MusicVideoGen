@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Music Video Storyboard Studio</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Minimal Top Header -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-mark">🎬</span>
+        <h1>Storyboard Studio</h1>
+      </div>
+
+      <div class="project-picker">
+        <select id="projectSelect" title="Switch video project folder"></select>
+        <button id="btnNewProject" class="btn btn-ghost btn-sm" type="button">+ New</button>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div id="miniAudioWrap" class="mini-audio hidden">
+        <span class="mini-audio-name" id="miniAudioName">track.mp3</span>
+        <audio id="miniAudioEl" controls preload="metadata"></audio>
+      </div>
+      <button id="btnOpenBible" class="btn btn-ghost btn-sm" type="button">📖 Bible</button>
+      <button id="btnOpenRefs" class="btn btn-ghost btn-sm" type="button">🖼️ Refs <span id="refCountBadge" class="count-chip">0</span></button>
+      <button id="btnOpenSettings" class="btn btn-ghost btn-sm" type="button" title="Model & Folder Settings">⚙️ Settings</button>
+      <span id="apiDot" class="api-dot" title="Checking GEMINI_API_KEY..."></span>
+    </div>
+  </header>
+
+  <!-- 5-Step Jump-Anywhere Pipeline Stepper -->
+  <nav class="stepper" id="stepperNav" aria-label="Production Stages">
+    <button class="step-pill" data-step="0" type="button">
+      <span class="step-num">0</span>
+      <span class="step-info">
+        <span class="step-title">Track</span>
+        <span class="step-sub" id="stepSub0">Music / MP3</span>
+      </span>
+    </button>
+    <span class="step-arrow">›</span>
+    <button class="step-pill" data-step="1" type="button">
+      <span class="step-num">1</span>
+      <span class="step-info">
+        <span class="step-title">Story &amp; Shots</span>
+        <span class="step-sub" id="stepSub1">0 shots</span>
+      </span>
+    </button>
+    <span class="step-arrow">›</span>
+    <button class="step-pill" data-step="2" type="button">
+      <span class="step-num">2</span>
+      <span class="step-info">
+        <span class="step-title">Prompts</span>
+        <span class="step-sub" id="stepSub2">0 ready</span>
+      </span>
+    </button>
+    <span class="step-arrow">›</span>
+    <button class="step-pill" data-step="3" type="button">
+      <span class="step-num">3</span>
+      <span class="step-info">
+        <span class="step-title">Keyframes</span>
+        <span class="step-sub" id="stepSub3">0 approved</span>
+      </span>
+    </button>
+    <span class="step-arrow">›</span>
+    <button class="step-pill" data-step="4" type="button">
+      <span class="step-num">4</span>
+      <span class="step-info">
+        <span class="step-title">Animate</span>
+        <span class="step-sub" id="stepSub4">0 clips</span>
+      </span>
+    </button>
+    <span class="step-arrow">›</span>
+    <button class="step-pill" data-step="5" type="button">
+      <span class="step-num">5</span>
+      <span class="step-info">
+        <span class="step-title">Lip-Sync</span>
+        <span class="step-sub" id="stepSub5">0 synced</span>
+      </span>
+    </button>
+    <span class="step-arrow">›</span>
+    <button class="step-pill" data-step="6" type="button">
+      <span class="step-num">6</span>
+      <span class="step-info">
+        <span class="step-title">Assemble</span>
+        <span class="step-sub" id="stepSub6">OTIO &amp; MP4</span>
+      </span>
+    </button>
+  </nav>
+
+  <!-- Global Batch Progress Strip (visible whenever a batch runs) -->
+  <div id="batchProgressBar" class="batch-strip hidden">
+    <div class="batch-strip-inner">
+      <div class="batch-strip-info">
+        <strong id="batchMessage">Running batch...</strong>
+        <span id="batchCounts" class="muted">0 / 0</span>
+      </div>
+      <div class="progress-track">
+        <div id="batchProgressFill" class="progress-fill" style="width: 0%"></div>
+      </div>
+      <div id="batchErrors" class="batch-errors hidden"></div>
+    </div>
+    <button id="btnStopBatch" class="btn btn-danger btn-sm" type="button">■ Stop</button>
+  </div>
+
+  <!-- Main Stage Canvas -->
+  <main class="stage-container">
+
+    <!-- ==================== STEP 0: TRACK (MUSIC) ==================== -->
+    <section id="viewStep0" class="step-view hidden">
+      <div class="stage-head">
+        <div>
+          <h2>Step 0 — Your Music Track</h2>
+          <p class="muted">Already have an MP3? Load it to bypass song generation — or generate a new song with Gemini (Lyria 3.5).</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" data-jump="1" type="button">Skip Audio → Step 1</button>
+      </div>
+
+      <!-- Active Track Card (shown when audio exists; hides generator/uploader unless user clicks Replace) -->
+      <div id="activeTrackCard" class="hero-card active-track hidden">
+        <div class="active-track-top">
+          <div>
+            <div class="actions-row" style="gap:8px">
+              <span class="pill pill-green">✓ Track Loaded</span>
+              <span class="pill" id="activeTrackBypassPill">Song generation bypassed</span>
+            </div>
+            <h3 id="activeTrackName">track.mp3</h3>
+          </div>
+          <div class="btn-group">
+            <button id="btnOpenLyrics" class="btn btn-ghost btn-sm" type="button">📝 Lyrics / Notes</button>
+            <button id="btnToggleReplaceTrack" class="btn btn-ghost btn-sm" type="button">↻ Replace / Generate New</button>
+            <button class="btn btn-primary" data-jump="1" type="button">Continue to Step 1: Story &amp; Shots →</button>
+          </div>
+        </div>
+        <audio id="step0AudioPlayer" class="full-audio" controls preload="metadata"></audio>
+      </div>
+
+      <!-- Track Source Picker (hidden automatically once a track is loaded, unless Replace is toggled) -->
+      <div id="trackSourcePanel">
+        <div class="mode-switch" id="step0ModeSwitch" role="tablist">
+          <button class="mode-tab active" data-step0-mode="upload" type="button" role="tab">
+            <span>🎧</span>
+            <div>
+              <strong>I Already Have an MP3 / Audio</strong>
+              <span class="muted small">Upload or use existing file — bypass song generation</span>
+            </div>
+          </button>
+          <button class="mode-tab" data-step0-mode="generate" type="button" role="tab">
+            <span>✨</span>
+            <div>
+              <strong>Generate a Song with Gemini</strong>
+              <span class="muted small">Create a brand-new MP3 + lyrics via Lyria 3.5</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- Mode A: Upload / Use Existing Audio (Bypasses Generation) -->
+        <div id="step0UploadPane" class="card">
+          <div id="looseAudioBanner" class="callout hidden">
+            <div>
+              <strong id="looseAudioTitle">Found audio in project folder</strong>
+              <p class="muted small" style="margin:2px 0 0">Use it immediately to bypass song generation (copies into <code>00_Audio/</code> without modifying the original).</p>
+            </div>
+            <div id="looseAudioBtns" class="btn-group"></div>
+          </div>
+
+          <div id="audioDropzone" class="dropzone" tabindex="0">
+            <input type="file" id="audioFileInput" accept=".mp3,.wav,.m4a,.ogg,.flac,.aac" hidden />
+            <div class="dropzone-icon">🎧</div>
+            <strong>Upload your MP3 / WAV / M4A</strong>
+            <span class="muted small">Click to browse or drag &amp; drop — skips song generation automatically</span>
+          </div>
+        </div>
+
+        <!-- Mode B: Generate Song with Lyria 3.5 -->
+        <div id="step0GeneratePane" class="card hidden">
+          <div class="card-head">
+            <span class="card-icon">🎵</span>
+            <div>
+              <h3>Generate Song with Gemini (Lyria 3.5)</h3>
+              <p class="muted small">Describe the genre, mood, instruments, vocals, and approximate length.</p>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="musicPromptInput">Song Prompt</label>
+            <textarea id="musicPromptInput" rows="4" placeholder="e.g., Upbeat indie folk-rock anthem about a roadside wooden outhouse in the pine mountains, acoustic guitar, stomp-clap drums, warm raspy male vocals, 2 minutes..."></textarea>
+          </div>
+
+          <div class="card-footer">
+            <label class="checkbox-label">
+              <input type="checkbox" id="musicInstrumentalCheck" />
+              <span>Instrumental only</span>
+            </label>
+            <button id="btnGenerateMusic" class="btn btn-primary" type="button">✨ Generate Track</button>
+          </div>
+          <div id="musicGenStatus" class="status-line hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 1: STORY & SHOT LIST ==================== -->
+    <section id="viewStep1" class="step-view hidden">
+      <div class="stage-head">
+        <div>
+          <h2>Step 1 — Story Concept &amp; Shot List</h2>
+          <p class="muted">Let Gemini listen to your track to draft the Style Bible &amp; shots, or import/edit your own shot list.</p>
+        </div>
+        <div class="btn-group">
+          <button id="btnStep1Import" class="btn btn-secondary btn-sm" type="button">📋 Paste Shot List</button>
+          <button id="btnStep1AddShot" class="btn btn-ghost btn-sm" type="button">+ Add Shot</button>
+          <button class="btn btn-primary btn-sm" data-jump="2" type="button">Next: Prompts →</button>
+        </div>
+      </div>
+
+      <!-- Auto-Plan from Audio Card -->
+      <div class="hero-card" id="autoPlanCard">
+        <div class="auto-plan-row">
+          <div class="field" style="flex:1">
+            <label for="visualConceptInput">Visual Concept / Music Video Idea <span class="muted">(optional — Gemini will listen to your track)</span></label>
+            <input id="visualConceptInput" type="text" placeholder="e.g., Warm 35mm folk music video starring a deadpan narrator and a lively band outside a rustic pine-woods outhouse..." />
+          </div>
+          <div class="field" style="width:128px">
+            <label for="clipLengthSelect">Avg Shot Length</label>
+            <select id="clipLengthSelect">
+              <option value="5">~5 sec</option>
+              <option value="6" selected>~6 sec</option>
+              <option value="8">~8 sec</option>
+              <option value="10">~10 sec</option>
+            </select>
+          </div>
+          <button id="btnAnalyzeAudio" class="btn btn-primary" type="button">✨ Auto-Build Shots from Song</button>
+        </div>
+        <div id="autoPlanHint" class="muted small" style="margin-top:8px"></div>
+      </div>
+
+      <!-- Quick Summary Chips for Bible & References (click to open popups) -->
+      <div class="summary-strip">
+        <button class="summary-chip" id="chipOpenBible" type="button">
+          <span class="chip-label">📖 Style &amp; Character Bible</span>
+          <span class="chip-preview" id="biblePreviewText">Click to view or edit...</span>
+        </button>
+        <button class="summary-chip" id="chipOpenRefs" type="button">
+          <span class="chip-label">🖼️ Reference Images (01_References/)</span>
+          <span class="chip-preview" id="refsPreviewText">0 images active</span>
+        </button>
+      </div>
+
+      <!-- Clean Compact Shot List Table -->
+      <div id="step1ShotsList" class="shot-table"></div>
+      <div id="step1Empty" class="empty-state hidden">
+        <h3>No shots yet</h3>
+        <p>Click <strong>Auto-Build Shots from Song</strong> above, or click <strong>Paste Shot List</strong> / <strong>+ Add Shot</strong>.</p>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 2: PROMPTS ==================== -->
+    <section id="viewStep2" class="step-view hidden">
+      <div class="stage-head">
+        <div>
+          <h2>Step 2 — Keyframe &amp; Motion Prompts</h2>
+          <p class="muted">Generate structured 16:9 keyframe prompts &amp; camera motion prompts for every shot. Click any shot to edit full details.</p>
+        </div>
+        <div class="btn-group">
+          <button id="btnBatchPrompts" class="btn btn-primary" type="button">✨ Generate All Prompts</button>
+          <button id="btnExportCsv" class="btn btn-secondary btn-sm" type="button">⬇ Export CSV</button>
+          <button class="btn btn-ghost btn-sm" data-jump="3" type="button">Next: Keyframes →</button>
+        </div>
+      </div>
+
+      <div id="step2PromptList" class="prompt-cards"></div>
+      <div id="step2Empty" class="empty-state hidden">
+        <h3>Add shots in Step 1 first</h3>
+        <p>Once you have shots, Gemini will turn them into 16:9 Nano Banana &amp; motion prompts here.</p>
+        <button class="btn btn-primary btn-sm" data-jump="1" type="button">Go to Step 1</button>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 3: KEYFRAMES ==================== -->
+    <section id="viewStep3" class="step-view hidden">
+      <div class="stage-head">
+        <div>
+          <h2>Step 3 — 16:9 Keyframe Storyboard</h2>
+          <p class="muted">Generate stills into <code>02_Keyframes/</code>, inspect full-screen, and approve your favorites. Overwritten takes are auto-archived.</p>
+        </div>
+        <div class="btn-group">
+          <div class="filter-tabs" id="kfFilterTabs">
+            <button class="tab active" data-filter="all" type="button">All</button>
+            <button class="tab" data-filter="unapproved" type="button">Unapproved</button>
+            <button class="tab" data-filter="approved" type="button">Approved</button>
+          </div>
+          <button id="btnApproveAllKf" class="btn btn-success btn-sm" type="button">✓ Approve All Generated</button>
+          <button id="btnBatchKeyframes" class="btn btn-accent" type="button">🖼️ Generate All Unapproved</button>
+          <button class="btn btn-ghost btn-sm" data-jump="4" type="button">Next: Animate →</button>
+        </div>
+      </div>
+
+      <div id="step3KeyframeGrid" class="visual-grid"></div>
+      <div id="step3Empty" class="empty-state hidden">
+        <h3>No shots to render yet</h3>
+        <p>Add shots in Step 1 and generate prompts in Step 2 (or write a prompt in any shot popup).</p>
+        <button class="btn btn-primary btn-sm" data-jump="2" type="button">Go to Step 2</button>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 4: ANIMATE ==================== -->
+    <section id="viewStep4" class="step-view hidden">
+      <div class="stage-head">
+        <div>
+          <h2>Step 4 — Animate Approved Shots</h2>
+          <p class="muted">Turn approved 16:9 keyframes into video clips in <code>03_Clips/</code> via Gemini Omni 1.2 Flash.</p>
+        </div>
+        <div class="btn-group">
+          <div class="filter-tabs" id="animFilterTabs">
+            <button class="tab active" data-anim-filter="approved" type="button">Approved</button>
+            <button class="tab" data-anim-filter="animated" type="button">Completed Clips</button>
+            <button class="tab" data-anim-filter="all" type="button">All Shots</button>
+          </div>
+          <button id="btnBatchClips10" class="btn btn-secondary btn-sm" type="button">🎬 Animate Next 10</button>
+          <button id="btnBatchClips" class="btn btn-cyan" type="button">🎬 Batch Animate Approved</button>
+          <button class="btn btn-ghost btn-sm" data-jump="5" type="button">Next: Lip-Sync →</button>
+        </div>
+      </div>
+
+      <div id="step4AnimateGrid" class="visual-grid"></div>
+      <div id="step4Empty" class="empty-state hidden">
+        <h3>No approved keyframes yet</h3>
+        <p>Approve at least one keyframe in Step 3 to unlock video animation.</p>
+        <button class="btn btn-primary btn-sm" data-jump="3" type="button">Go to Step 3</button>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 5: LIP-SYNC (LOCAL APPLE MLX) ==================== -->
+    <section id="viewStep5" class="step-view hidden">
+      <div class="stage-head">
+        <div>
+          <h2>Step 5 — Lip-Sync Clips to Track</h2>
+          <p class="muted">Runs locally on Apple Silicon MLX (Demucs vocal stem + MuseTalk 1.5) to sync singing shots to your exact MP3. Skip B-roll shots freely.</p>
+        </div>
+        <div class="btn-group">
+          <div class="filter-tabs" id="lsFilterTabs">
+            <button class="tab active" data-ls-filter="all" type="button">All Clips</button>
+            <button class="tab" data-ls-filter="unsynced" type="button">Needs Sync</button>
+            <button class="tab" data-ls-filter="synced" type="button">Synced</button>
+          </div>
+          <button id="btnBatchLipsync" class="btn btn-primary btn-sm" type="button">🎤 Batch Lip-Sync All</button>
+          <button id="btnBatchSharpenLocal" class="btn btn-success btn-sm" type="button" title="100% Free local GFPGAN v1.4 mouth/face sharpening on Apple Silicon">✨ Batch Local Sharpen ($0)</button>
+          <button id="btnBatchPolish" class="btn btn-cyan btn-sm" type="button">✨ Batch HD Polish (Omni)</button>
+          <button class="btn btn-ghost btn-sm" data-jump="6" type="button">Next: Assemble →</button>
+        </div>
+      </div>
+
+      <div id="step5LipsyncGrid" class="visual-grid"></div>
+      <div id="step5Empty" class="empty-state hidden">
+        <h3>No animated clips yet</h3>
+        <p>Animate approved shots in Step 4 first, then lip-sync your singing shots here before assembling.</p>
+        <button class="btn btn-primary btn-sm" data-jump="4" type="button">Go to Step 4</button>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 6: ASSEMBLE (LIGHTWEIGHT EDITOR + OTIO) ==================== -->
+    <section id="viewStep6" class="step-view hidden">
+      <div class="stage-head">
+        <div>
+          <h2>Step 6 — Assemble &amp; Export</h2>
+          <p class="muted">Arrange clips, trim lengths, mix your master MP3 with clip ambient SFX, and export open-source <code>timeline.otio</code> or final MP4.</p>
+        </div>
+        <div class="btn-group">
+          <button id="btnSyncTimeline" class="btn btn-ghost btn-sm" type="button">↻ Sync Clips</button>
+          <button id="btnAutoTrimTimeline" class="btn btn-ghost btn-sm" type="button" title="Snap every clip duration to its shot timestamp length">✂️ Auto-Trim to Shots</button>
+          <button id="btnExportOtio" class="btn btn-secondary btn-sm" type="button">⬇ Export .otio</button>
+          <button id="btnRenderFinal" class="btn btn-primary" type="button">🎬 Render Final MP4</button>
+        </div>
+      </div>
+
+      <!-- GarageBand-Style Live Synced Preview Monitor -->
+      <div id="liveMonitorCard" class="hero-card live-monitor">
+        <div class="live-monitor-stage">
+          <video id="livePreviewVideo" playsinline preload="auto"></video>
+          <span id="liveMonitorBadge" class="frame-badge">Live Timeline Preview</span>
+        </div>
+        <div class="transport-bar">
+          <div class="btn-group">
+            <button id="btnTlRewind" class="btn btn-ghost btn-sm" type="button" title="Back to 0:00">⏮</button>
+            <button id="btnTlPlayPause" class="btn btn-primary btn-sm" type="button">▶ Play Synced Preview</button>
+          </div>
+          <span id="tlTimecode" class="timecode">0:00.0 / 0:00.0</span>
+          <div class="btn-group">
+            <a id="btnDownloadFinal" class="btn btn-secondary btn-xs hidden" href="#" download>⬇ Download Rendered MP4</a>
+          </div>
+        </div>
+        <audio id="livePreviewMusic" preload="auto" hidden></audio>
+      </div>
+
+      <div id="renderStatusLine" class="status-line hidden" style="margin-bottom:16px"></div>
+
+      <!-- Audio Mixer & Transitions Controls -->
+      <div class="card mixer-bar">
+        <div class="mixer-item">
+          <label for="musicVolRange">🎵 Master Music Volume (<span id="musicVolVal">100%</span>)</label>
+          <input id="musicVolRange" type="range" min="0" max="100" value="100" />
+        </div>
+        <div class="mixer-item">
+          <label for="sfxVolRange">🌿 Clip Ambient SFX Volume (<span id="sfxVolVal">15%</span>)</label>
+          <input id="sfxVolRange" type="range" min="0" max="100" value="15" />
+        </div>
+        <div class="mixer-item">
+          <label for="tlTransitionSelect">🎞️ Clip Transition (Zero-Drift)</label>
+          <div style="display:flex;gap:6px;align-items:center">
+            <select id="tlTransitionSelect" style="flex:1">
+              <option value="none">Hard Cut (None)</option>
+              <option value="fade">Cross Dissolve</option>
+              <option value="fadeblack">Dip to Black</option>
+              <option value="fadewhite">Dip to White</option>
+              <option value="smoothleft">Smooth Wipe Left</option>
+              <option value="smoothright">Smooth Wipe Right</option>
+              <option value="zoomin">Zoom In</option>
+              <option value="circleopen">Radial Open</option>
+              <option value="dissolve">Film Dissolve</option>
+            </select>
+            <select id="tlTransitionDurSelect" style="width:78px" title="Transition duration">
+              <option value="0.25">0.25s</option>
+              <option value="0.5" selected>0.5s</option>
+              <option value="0.75">0.75s</option>
+              <option value="1.0">1.0s</option>
+            </select>
+          </div>
+        </div>
+        <div class="mixer-meta">
+          <span class="pill" id="tlTotalDuration">Total: 0:00</span>
+          <span class="pill" id="tlClipCount">0 clips</span>
+        </div>
+      </div>
+
+      <!-- Visual Multi-Track Timeline (GarageBand-style with live playhead) -->
+      <div id="timelineWrap" class="timeline-board">
+        <div class="track-row ruler-row">
+          <div class="track-label"><strong>Time</strong><span>Click to scrub</span></div>
+          <div id="tlRulerTrack" class="track-lane ruler-lane"></div>
+        </div>
+        <div class="timeline-tracks-wrap" id="tlTracksWrap">
+          <div id="tlPlayhead" class="tl-playhead" style="left: 120px"></div>
+          <div class="track-row">
+            <div class="track-label"><strong>V1</strong><span>Video Clips</span></div>
+            <div id="tlVideoTrack" class="track-lane video-lane"></div>
+          </div>
+          <div class="track-row">
+            <div class="track-label"><strong>A1</strong><span>Master MP3</span></div>
+            <div id="tlMusicTrack" class="track-lane audio-lane"></div>
+          </div>
+          <div class="track-row">
+            <div class="track-label"><strong>A2</strong><span>Ambient SFX</span></div>
+            <div id="tlSfxTrack" class="track-lane sfx-lane"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Selected Clip Inspector Bar (lightweight inline trim & reorder) -->
+      <div id="clipTrimBar" class="card trim-bar hidden">
+        <div class="trim-bar-head">
+          <strong id="trimClipTitle">Shot #01</strong>
+          <div class="btn-group">
+            <button id="btnClipMoveLeft" class="btn btn-ghost btn-xs" type="button">← Move Left</button>
+            <button id="btnClipMoveRight" class="btn btn-ghost btn-xs" type="button">Move Right →</button>
+            <button id="btnClipRemove" class="btn btn-ghost btn-xs danger-text" type="button">Remove</button>
+          </div>
+        </div>
+        <div class="trim-controls">
+          <div class="field">
+            <label for="trimStartInput">Trim Start (sec)</label>
+            <input id="trimStartInput" type="number" step="0.5" min="0" value="0" />
+          </div>
+          <div class="field">
+            <label for="trimDurInput">Clip Duration (sec)</label>
+            <input id="trimDurInput" type="number" step="0.5" min="0.5" value="6" />
+          </div>
+          <label class="checkbox-label" style="margin-top:18px">
+            <input type="checkbox" id="trimMuteCheck" />
+            <span>Mute this clip's ambient SFX</span>
+          </label>
+          <button id="btnApplyClipTrim" class="btn btn-primary btn-sm" style="margin-top:14px" type="button">Apply &amp; Save .otio</button>
+        </div>
+      </div>
+
+      <div id="step6Empty" class="empty-state hidden">
+        <h3>No animated clips on the timeline yet</h3>
+        <p>Animate approved shots in Step 4 (and optionally lip-sync in Step 5), then click <strong>↻ Sync Clips</strong> here.</p>
+        <button class="btn btn-primary btn-sm" data-jump="4" type="button">Go to Step 4</button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== POPUP MODALS ==================== -->
+
+  <!-- 1. New Project Modal -->
+  <div id="newProjectModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3>New Video Project</h3>
+        <button class="icon-close" data-close-modal="newProjectModal" type="button">✕</button>
+      </div>
+      <p class="muted small">Creates an isolated folder with <code>00_Audio/</code>, <code>01_References/</code>, <code>02_Keyframes/</code>, and <code>03_Clips/</code>.</p>
+      <div class="field">
+        <label for="newProjectNameInput">Project Folder Name</label>
+        <input id="newProjectNameInput" type="text" placeholder="e.g., NeonHighway_MV" />
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" data-close-modal="newProjectModal" type="button">Cancel</button>
+        <button id="btnConfirmNewProject" class="btn btn-primary" type="button">Create Project</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Style & Character Bible Modal -->
+  <div id="bibleModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3>Style &amp; Character Bible</h3>
+        <button class="icon-close" data-close-modal="bibleModal" type="button">✕</button>
+      </div>
+      <div class="field">
+        <label for="modalStyleBible">Style Bible (enforced on every 16:9 keyframe prompt)</label>
+        <textarea id="modalStyleBible" rows="5" placeholder="Camera, lighting, color grading, film stock, framing rules..."></textarea>
+      </div>
+      <div class="field">
+        <label for="modalCharacterBible">Character &amp; Location Bible</label>
+        <textarea id="modalCharacterBible" rows="5" placeholder="Describe recurring characters, wardrobe, props, and sets..."></textarea>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" data-close-modal="bibleModal" type="button">Cancel</button>
+        <button id="btnSaveBibleModal" class="btn btn-primary" type="button">Save Bible</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. References Manager Modal -->
+  <div id="refsModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <div>
+          <h3>Reference Images (<code>01_References/</code>)</h3>
+          <p class="muted small" style="margin:2px 0 0">Click any image to toggle whether it's active by default for new shots.</p>
+        </div>
+        <button class="icon-close" data-close-modal="refsModal" type="button">✕</button>
+      </div>
+
+      <div id="looseRefsBanner" class="callout hidden">
+        <span id="looseRefsText"></span>
+        <button id="btnImportLooseRefs" class="btn btn-primary btn-sm" type="button">Copy into 01_References/</button>
+      </div>
+
+      <div class="actions-row space-between">
+        <input type="file" id="refFileInput" accept=".png,.jpg,.jpeg,.webp" multiple hidden />
+        <button id="btnUploadRefs" class="btn btn-primary btn-sm" type="button">+ Upload Reference Images</button>
+        <button id="btnRescanRefs" class="btn btn-ghost btn-sm" type="button">↻ Rescan Folder</button>
+      </div>
+
+      <div id="refsModalGrid" class="refs-grid"></div>
+
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close-modal="refsModal" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Paste / Import Shot List Modal -->
+  <div id="importShotsModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3>Paste or Import Shot List</h3>
+        <button class="icon-close" data-close-modal="importShotsModal" type="button">✕</button>
+      </div>
+      <p class="muted small">Supports CSV, TSV, Markdown tables, or pipe-separated lines (<code>Timestamp | Section | Scene Direction</code>).</p>
+      <div class="field">
+        <div class="actions-row space-between">
+          <label for="shotImportText">Shot List</label>
+          <button id="btnLoadSample" class="btn btn-ghost btn-xs" type="button">Insert Example</button>
+        </div>
+        <textarea id="shotImportText" rows="8" placeholder="0:00-0:06 | Intro | Wide establishing dawn shot..."></textarea>
+      </div>
+      <label class="checkbox-label">
+        <input type="checkbox" id="replaceShotsCheck" />
+        <span>Replace existing shots instead of appending</span>
+      </label>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" data-close-modal="importShotsModal" type="button">Cancel</button>
+        <button id="btnConfirmImportShots" class="btn btn-primary" type="button">Import Shots</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Shot Inspector Modal (all shot details & prompts cleanly tucked here) -->
+  <div id="shotModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-xl">
+      <div class="modal-head">
+        <div class="actions-row">
+          <span class="shot-num-badge" id="shotModalBadge">Shot #01</span>
+          <h3 id="shotModalTitle">Shot Details</h3>
+        </div>
+        <button class="icon-close" data-close-modal="shotModal" type="button">✕</button>
+      </div>
+
+      <div class="shot-modal-grid">
+        <!-- Basic Meta -->
+        <div class="field">
+          <label for="smTimestamp">Timestamp</label>
+          <input id="smTimestamp" type="text" placeholder="0:00-0:06" />
+        </div>
+        <div class="field">
+          <label for="smSection">Section</label>
+          <input id="smSection" type="text" placeholder="Intro, Verse 1, Chorus..." />
+        </div>
+        <div class="field">
+          <label for="smMode">Animation Mode</label>
+          <select id="smMode">
+            <option value="photo_to_video">photo_to_video (Start Frame)</option>
+            <option value="ingredients_to_video">ingredients_to_video (Frame + Refs)</option>
+            <option value="frames_to_video">frames_to_video (Start → Next Frame)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="smDirection">Scene Direction</label>
+        <textarea id="smDirection" rows="2"></textarea>
+      </div>
+
+      <div class="field" id="smRefsWrap">
+        <label>Attached References for This Shot</label>
+        <div id="smRefChips" class="ref-chips"></div>
+      </div>
+
+      <div class="field">
+        <div class="actions-row space-between">
+          <label for="smKeyframePrompt">Keyframe Prompt (16:9 Still — Nano Banana)</label>
+          <button id="btnModalGenPrompt" class="btn btn-ghost btn-xs" type="button">✨ Regenerate Prompt</button>
+        </div>
+        <textarea id="smKeyframePrompt" rows="4"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="smMotionPrompt">Motion Prompt (Camera &amp; Action Only)</label>
+        <textarea id="smMotionPrompt" rows="2"></textarea>
+      </div>
+
+      <div class="modal-foot space-between">
+        <button id="btnModalDeleteShot" class="btn btn-ghost btn-sm danger-text" type="button">Delete Shot</button>
+        <div class="btn-group">
+          <button class="btn btn-ghost" data-close-modal="shotModal" type="button">Cancel</button>
+          <button id="btnModalSaveShot" class="btn btn-primary" type="button">Save Changes</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Lyrics / Track Notes Modal -->
+  <div id="lyricsModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3>Track Lyrics &amp; Notes</h3>
+        <button class="icon-close" data-close-modal="lyricsModal" type="button">✕</button>
+      </div>
+      <div class="field">
+        <label for="modalAudioLyrics">Lyrics / Musical Summary</label>
+        <textarea id="modalAudioLyrics" rows="10" placeholder="Lyrics generated by Lyria 3.5 or pasted by you (used as extra context when planning shots)..."></textarea>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" data-close-modal="lyricsModal" type="button">Cancel</button>
+        <button id="btnSaveLyricsModal" class="btn btn-primary" type="button">Save Notes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. Studio Settings Modal (all models, resolutions & paths hidden here) -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-md">
+      <div class="modal-head">
+        <h3>Studio &amp; Model Settings</h3>
+        <button class="icon-close" data-close-modal="settingsModal" type="button">✕</button>
+      </div>
+
+      <div class="settings-grid">
+        <div class="field">
+          <label for="setMusicModel">Music Model (Step 0)</label>
+          <select id="setMusicModel">
+            <option value="lyria-3.5">lyria-3.5 (Full Song)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="setTextModel">Director / Prompt Model (Steps 1–2)</label>
+          <select id="setTextModel">
+            <option value="gemini-4-hydrogen">gemini-4-hydrogen (Fast &amp; Balanced)</option>
+            <option value="gemini-4-argon">gemini-4-argon</option>
+            <option value="gemini-4-neon">gemini-4-neon</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="setImageModel">Keyframe Model (Step 3)</label>
+          <select id="setImageModel">
+            <option value="gemini-nano-banana-2.1">gemini-nano-banana-2.1 (Recommended)</option>
+            <option value="gemini-3-pro-image">gemini-3-pro-image (Nano Banana Pro)</option>
+            <option value="gemini-3.1-flash-lite-image">gemini-3.1-flash-lite-image (Fast Lite)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="setImageSize">Keyframe Resolution</label>
+          <select id="setImageSize">
+            <option value="2K">2K (2752×1536)</option>
+            <option value="1K">1K (1376×768)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="setVideoModel">Video Model (Step 4)</label>
+          <select id="setVideoModel">
+            <option value="gemini-omni-1.2-flash">gemini-omni-1.2-flash</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="setVideoRes">Video Resolution</label>
+          <select id="setVideoRes">
+            <option value="720p">720p (1280×720)</option>
+            <option value="1080p">1080p (1920×1080)</option>
+            <option value="360p">360p (Fast Draft)</option>
+          </select>
+        </div>
+        <div class="field" style="grid-column: 1 / -1">
+          <label for="setBatchTier">Batch / Generate All Service Tier</label>
+          <select id="setBatchTier">
+            <option value="flex">Flex Tier — 50% Cost Discount (Recommended for Batch)</option>
+            <option value="standard">Standard Tier — Full Priority Speed</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="settings-meta">
+        <div><strong>API Key:</strong> <span id="settingsApiStatus">—</span></div>
+        <div><strong>Project Folder:</strong> <code id="settingsFolderRoot">—</code></div>
+      </div>
+
+      <div class="modal-foot">
+        <button class="btn btn-ghost" data-close-modal="settingsModal" type="button">Cancel</button>
+        <button id="btnSaveSettings" class="btn btn-primary" type="button">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. Lightbox Modal -->
+  <div id="lightboxModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="lightbox-inner">
+      <button class="btn btn-ghost btn-sm" data-close-modal="lightboxModal" type="button">✕ Close</button>
+      <img id="lightboxImg" src="" alt="Keyframe preview" />
+      <p id="lightboxCaption" class="muted small"></p>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
